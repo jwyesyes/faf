@@ -1,0 +1,1017 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FAF - Fortress Artillery Fight</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      margin-top: -7px;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-2 sm:p-4 overflow-x-hidden">
+
+  <!-- 상단 HUD -->
+  <header class="w-full max-w-5xl bg-slate-900/90 border border-slate-800 rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3 shadow-xl">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- P1 상태 -->
+      <div id="p1Card" class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-sky-500/40 transition-all">
+        <div class="w-3.5 h-3.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></div>
+        <div>
+          <div class="text-xs font-bold text-sky-400 flex items-center gap-1.5">
+            <span>P1 BLUE</span>
+            <span id="p1TurnBadge" class="text-[10px] bg-sky-500/20 text-sky-300 px-1.5 py-0.5 rounded hidden">TURN</span>
+          </div>
+          <div class="w-28 sm:w-36 h-2.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+            <div id="p1HpBar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-300" style="width: 100%;"></div>
+          </div>
+        </div>
+        <span id="p1HpText" class="mono text-xs font-bold text-slate-200 w-9 text-right">100</span>
+      </div>
+
+      <!-- 중앙: 발사 횟수 + 바람 -->
+      <div class="flex flex-col items-center justify-center bg-slate-950/90 border border-slate-800 rounded-xl px-4 py-1.5">
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <span>발사 횟수</span>
+          <span id="shotCountText" class="mono text-sm font-extrabold text-amber-400">0</span>
+        </div>
+        <div id="windDisplay" class="mono text-xs sm:text-sm font-bold text-emerald-400 mt-0.5">
+          WIND: 0.0
+        </div>
+      </div>
+
+      <!-- P2 / AI 상태 -->
+      <div id="p2Card" class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-rose-500/40 transition-all">
+        <span id="p2HpText" class="mono text-xs font-bold text-slate-200 w-9 text-left">100</span>
+        <div>
+          <div class="w-28 sm:w-36 h-2.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+            <div id="p2HpBar" class="h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-300 ml-auto" style="width: 100%;"></div>
+          </div>
+          <div id="p2LabelWrap" class="text-xs font-bold text-rose-400 flex items-center justify-end gap-1.5 mt-0.5">
+            <span id="p2TurnBadge" class="text-[10px] bg-rose-500/20 text-rose-300 px-1.5 py-0.5 rounded hidden">TURN</span>
+            <span id="p2Name">AI RED</span>
+          </div>
+        </div>
+        <div class="w-3.5 h-3.5 rounded-full bg-rose-500 shadow-[0_0_10px_#f43f5e]"></div>
+      </div>
+    </div>
+
+    <!-- 상단 컨트롤 바 -->
+    <div class="mt-2.5 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="modeAiBtn" type="button" class="px-2.5 py-1 rounded-lg font-bold bg-sky-500 text-slate-950 transition">AI 대전</button>
+        <button id="modePvpBtn" type="button" class="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">2인 대전</button>
+
+        <span id="diffGroup" class="flex items-center gap-1 ml-1">
+          <button id="diffEasyBtn" type="button" class="px-2.5 py-1 rounded-lg font-bold bg-emerald-500 text-slate-950 transition">쉬움</button>
+          <button id="diffHardBtn" type="button" class="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">어려움</button>
+        </span>
+
+        <button id="newTerrainBtn" type="button" class="ml-1 px-2.5 py-1 rounded-lg font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition">새 지형</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="lockNotice" class="text-[11px] text-slate-400">발사 전까지 설정 변경 가능</span>
+        <button id="openHomeBtn" type="button" class="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 transition">메인 화면</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 게임 캔버스 영역 -->
+  <main class="relative w-full max-w-5xl my-2 flex items-center justify-center">
+    <div class="relative w-full aspect-[2/1] bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl">
+      <canvas id="gameCanvas" width="1000" height="500" class="w-full h-full block"></canvas>
+
+      <div id="statusBanner" class="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-slate-900/85 border border-slate-700 text-xs sm:text-sm font-bold text-slate-100 pointer-events-none shadow">P1 BLUE 차례입니다</div>
+
+      <!-- 시작 전 메인 화면 모달 -->
+      <div id="startModal" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-2xl text-center">
+          <div class="text-xs font-bold tracking-widest text-sky-400 uppercase">Fortress Artillery Fight</div>
+          <h1 class="text-2xl sm:text-3xl font-black text-white mt-1">FAF 포격 대전</h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1.5">모드와 난이도를 고른 뒤 시작하세요. 첫 포탄을 쏘면 설정이 잠깁니다.</p>
+
+          <div class="mt-4 text-left space-y-3">
+            <div>
+              <div class="text-xs font-bold text-slate-300 mb-1.5">대전 모드</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="modalModeAi" type="button" class="py-2 rounded-xl font-bold text-sm bg-sky-500 text-slate-950">AI 대전</button>
+                <button id="modalModePvp" type="button" class="py-2 rounded-xl font-bold text-sm bg-slate-800 text-slate-300">2인 대전</button>
+              </div>
+            </div>
+
+            <div id="modalDiffSection">
+              <div class="text-xs font-bold text-slate-300 mb-1.5">AI 난이도</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="modalDiffEasy" type="button" class="py-2 rounded-xl font-bold text-sm bg-emerald-500 text-slate-950">쉬움 (실수 잦음)</button>
+                <button id="modalDiffHard" type="button" class="py-2 rounded-xl font-bold text-sm bg-slate-800 text-slate-300">어려움 (정밀 조준)</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <button id="modalNewTerrain" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-amber-300 border border-amber-500/30 hover:bg-slate-700">새 지형 뽑기</button>
+              <button id="startGameBtn" type="button" class="px-6 py-2.5 rounded-xl text-sm font-black bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 hover:opacity-95 shadow-lg">게임 시작</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 게임 종료 모달 -->
+      <div id="gameOverModal" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center shadow-2xl">
+          <div id="winnerTitle" class="text-2xl font-black text-sky-400">P1 BLUE 승리!</div>
+          <p id="winnerSub" class="text-xs text-slate-400 mt-1">총 발사 횟수: 0회</p>
+          <div class="mt-5 flex items-center justify-center gap-2.5">
+            <button id="rematchBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-bold bg-sky-500 text-slate-950 hover:bg-sky-400">다시 대결</button>
+            <button id="gameoverHomeBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-800 text-slate-200 hover:bg-slate-700">메인 화면</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 하단 무기 및 조작 패널 -->
+  <footer class="w-full max-w-5xl bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+      <div class="lg:col-span-5 grid grid-cols-3 gap-2">
+        <button id="weaponNormal" type="button" class="relative p-2 rounded-xl bg-sky-500/20 border-2 border-sky-400 text-left transition">
+          <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-950 text-sky-300">[1]</span>
+          <span class="float-right mono text-xs font-extrabold text-sky-300">∞</span>
+          <div class="text-xs sm:text-sm font-bold text-white mt-1">일반탄</div>
+          <div class="text-[10px] text-slate-400">기본 데미지</div>
+        </button>
+
+        <button id="weaponHeavy" type="button" class="relative p-2 rounded-xl bg-slate-950/80 border border-slate-700 text-left transition">
+          <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-amber-300">[2]</span>
+          <span id="ammoHeavy" class="float-right mono text-xs font-extrabold text-amber-400">1</span>
+          <div class="text-xs sm:text-sm font-bold text-white mt-1">고폭탄</div>
+          <div class="text-[10px] text-slate-400">광역 폭발 (1발)</div>
+        </button>
+
+        <button id="weaponTriple" type="button" class="relative p-2 rounded-xl bg-slate-950/80 border border-slate-700 text-left transition">
+          <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-purple-300">[3]</span>
+          <span id="ammoTriple" class="float-right mono text-xs font-extrabold text-purple-400">1</span>
+          <div class="text-xs sm:text-sm font-bold text-white mt-1">3연발탄</div>
+          <div class="text-[10px] text-slate-400">확산 사격 (1발)</div>
+        </button>
+      </div>
+
+      <!-- 각도 & 파워 슬라이더 -->
+      <div class="lg:col-span-5 space-y-2">
+        <div>
+          <div class="flex justify-between text-xs mb-0.5">
+            <span class="text-slate-400 font-bold">발사 각도 (↑ / ↓)</span>
+            <span id="angleValue" class="mono font-bold text-sky-300">45°</span>
+          </div>
+          <input id="angleSlider" type="range" min="5" max="85" value="45" class="w-full">
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-0.5">
+            <span class="text-slate-400 font-bold">발사 파워 (← / →)</span>
+            <span id="powerValue" class="mono font-bold text-amber-300">65%</span>
+          </div>
+          <input id="powerSlider" type="range" min="15" max="100" value="65" class="w-full">
+        </div>
+      </div>
+
+      <div class="lg:col-span-2 flex flex-col justify-center">
+        <button id="fireBtn" type="button" class="w-full py-3 rounded-xl font-black text-sm bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 hover:opacity-95 active:scale-95 transition shadow-lg">발사 (SPACE)</button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const GRAVITY = 0.24;
+
+    const state = {
+      isAiMode: true,
+      difficulty: 'easy',
+      hasStartedModal: false,
+      shotCount: 0,
+      isLocked: false,
+      currentTurn: 0,
+      wind: 0,
+      isFiring: false,
+      isGameOver: false,
+      terrain: new Array(W).fill(320),
+      tanks: [],
+      projectiles: [],
+      explosions: [],
+      particles: [],
+      aiTimer: null
+    };
+
+    function createTanks() {
+      const p1X = 150;
+      const p2X = 850;
+      return [
+        {
+          id: 0,
+          name: 'P1 BLUE',
+          x: p1X,
+          y: state.terrain[p1X],
+          hp: 100,
+          maxHp: 100,
+          angle: 45,
+          power: 65,
+          facing: 1,
+          weapon: 'normal',
+          ammo: { normal: Infinity, heavy: 1, triple: 1 },
+          color: '#38bdf8'
+        },
+        {
+          id: 1,
+          name: state.isAiMode ? 'AI RED' : 'P2 RED',
+          x: p2X,
+          y: state.terrain[p2X],
+          hp: 100,
+          maxHp: 100,
+          angle: 45,
+          power: 65,
+          facing: -1,
+          weapon: 'normal',
+          ammo: { normal: Infinity, heavy: 1, triple: 1 },
+          color: '#f43f5e'
+        }
+      ];
+    }
+
+    function generateTerrain() {
+      const baseHeight = 330;
+      const amp1 = 45 + Math.random() * 35;
+      const amp2 = 20 + Math.random() * 25;
+      const phase1 = Math.random() * Math.PI * 2;
+      const phase2 = Math.random() * Math.PI * 2;
+      const freq1 = 0.006 + Math.random() * 0.004;
+      const freq2 = 0.015 + Math.random() * 0.008;
+
+      for (let x = 0; x < W; x++) {
+        let h =
+          baseHeight +
+          Math.sin(x * freq1 + phase1) * amp1 +
+          Math.cos(x * freq2 + phase2) * amp2;
+
+        const distCenter = Math.abs(x - W / 2) / (W / 2);
+        if (distCenter < 0.35) {
+          h -= (0.35 - distCenter) * 140;
+        }
+
+        h = Math.max(180, Math.min(H - 65, h));
+        state.terrain[x] = Math.round(h);
+      }
+
+      flattenAround(150, 36);
+      flattenAround(850, 36);
+
+      if (state.tanks.length === 2) {
+        state.tanks[0].y = state.terrain[state.tanks[0].x];
+        state.tanks[1].y = state.terrain[state.tanks[1].x];
+      }
+    }
+
+    function flattenAround(centerX, radius) {
+      const targetY = state.terrain[centerX];
+      for (let x = Math.max(0, centerX - radius); x <= Math.min(W - 1, centerX + radius); x++) {
+        const t = Math.abs(x - centerX) / radius;
+        const smooth = t * t * (3 - 2 * t);
+        state.terrain[x] = Math.round(targetY * (1 - smooth) + state.terrain[x] * smooth);
+      }
+    }
+
+    function randomWind() {
+      const raw = (Math.random() * 2 - 1) * 0.14;
+      state.wind = Number(raw.toFixed(2));
+    }
+
+    function resetMatch(keepTerrain = true) {
+      clearTimeout(state.aiTimer);
+      state.shotCount = 0;
+      state.isLocked = false;
+      state.currentTurn = 0;
+      state.isFiring = false;
+      state.isGameOver = false;
+      state.projectiles = [];
+      state.explosions = [];
+      state.particles = [];
+      if (!keepTerrain) generateTerrain();
+      state.tanks = createTanks();
+      randomWind();
+      document.getElementById('gameOverModal').classList.add('hidden');
+      syncControlsToActiveTank();
+      updateUI();
+      scheduleAiTurnIfNeeded();
+    }
+
+    function getActiveTank() {
+      return state.tanks[state.currentTurn];
+    }
+
+    function syncControlsToActiveTank() {
+      const tank = getActiveTank();
+      if (!tank) return;
+      document.getElementById('angleSlider').value = tank.angle;
+      document.getElementById('powerSlider').value = tank.power;
+      document.getElementById('angleValue').textContent = `${tank.angle}°`;
+      document.getElementById('powerValue').textContent = `${tank.power}%`;
+      updateWeaponButtons();
+    }
+
+    function selectWeapon(weaponKey) {
+      if (state.isFiring || state.isGameOver) return;
+      const tank = getActiveTank();
+      if (state.isAiMode && tank.id === 1) return;
+      if (weaponKey !== 'normal' && tank.ammo[weaponKey] <= 0) return;
+      tank.weapon = weaponKey;
+      updateWeaponButtons();
+    }
+
+    function updateWeaponButtons() {
+      const tank = getActiveTank();
+      if (!tank) return;
+
+      const btns = {
+        normal: document.getElementById('weaponNormal'),
+        heavy: document.getElementById('weaponHeavy'),
+        triple: document.getElementById('weaponTriple')
+      };
+
+      document.getElementById('ammoHeavy').textContent = tank.ammo.heavy;
+      document.getElementById('ammoTriple').textContent = tank.ammo.triple;
+
+      for (const [key, btn] of Object.entries(btns)) {
+        const isSelected = tank.weapon === key;
+        const noAmmo = key !== 'normal' && tank.ammo[key] <= 0;
+
+        btn.classList.toggle('opacity-40', noAmmo);
+        btn.classList.toggle('cursor-not-allowed', noAmmo);
+        btn.disabled = noAmmo;
+
+        if (isSelected) {
+          btn.classList.remove('bg-slate-950/80', 'border-slate-700');
+          btn.classList.add('bg-sky-500/20', 'border-2', 'border-sky-400');
+        } else {
+          btn.classList.remove('bg-sky-500/20', 'border-2', 'border-sky-400');
+          btn.classList.add('bg-slate-950/80', 'border', 'border-slate-700');
+        }
+      }
+    }
+
+    function fireWeapon(tank) {
+      if (state.isFiring || state.isGameOver) return;
+      if (tank.weapon !== 'normal' && tank.ammo[tank.weapon] <= 0) {
+        tank.weapon = 'normal';
+      }
+
+      state.isFiring = true;
+      state.shotCount += 1;
+      if (!state.isLocked) state.isLocked = true;
+
+      if (tank.weapon !== 'normal') tank.ammo[tank.weapon] -= 1;
+
+      const rad = (tank.angle * Math.PI) / 180;
+      const speed = 4.2 + (tank.power / 100) * 11.5;
+      const muzzleX = tank.x + tank.facing * Math.cos(rad) * 26;
+      const muzzleY = tank.y - 14 - Math.sin(rad) * 26;
+
+      const specs = {
+        normal: { radius: 5, blastRadius: 42, damage: 26, color: '#38bdf8' },
+        heavy: { radius: 8, blastRadius: 75, damage: 46, color: '#f59e0b' },
+        triple: { radius: 4.5, blastRadius: 36, damage: 18, color: '#c084fc' }
+      };
+      const spec = specs[tank.weapon];
+
+      if (tank.weapon === 'triple') {
+        [-0.09, 0, 0.09].forEach((offset) => {
+          const a = rad + offset;
+          state.projectiles.push({
+            x: muzzleX,
+            y: muzzleY,
+            vx: tank.facing * Math.cos(a) * speed,
+            vy: -Math.sin(a) * speed,
+            ownerId: tank.id,
+            ...spec
+          });
+        });
+      } else {
+        state.projectiles.push({
+          x: muzzleX,
+          y: muzzleY,
+          vx: tank.facing * Math.cos(rad) * speed,
+          vy: -Math.sin(rad) * speed,
+          ownerId: tank.id,
+          ...spec
+        });
+      }
+
+      if (tank.weapon !== 'normal' && tank.ammo[tank.weapon] <= 0) {
+        tank.weapon = 'normal';
+      }
+
+      updateUI();
+    }
+
+    function createExplosion(x, y, blastRadius, maxDamage, color) {
+      state.explosions.push({
+        x,
+        y,
+        radius: 6,
+        maxRadius: blastRadius,
+        alpha: 1,
+        color
+      });
+
+      for (let i = 0; i < 24; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.5 + Math.random() * 5;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 2,
+          life: 28 + Math.random() * 18,
+          maxLife: 46,
+          color
+        });
+      }
+
+      // 지형 파괴
+      const rSq = blastRadius * blastRadius;
+      for (let dx = -blastRadius; dx <= blastRadius; dx++) {
+        const px = Math.round(x + dx);
+        if (px < 0 || px >= W) continue;
+        const dy = Math.sqrt(Math.max(0, rSq - dx * dx));
+        const craterBottom = y + dy * 0.85;
+        if (state.terrain[px] < craterBottom) {
+          state.terrain[px] = Math.min(H - 35, Math.round(craterBottom));
+        }
+      }
+
+      // 탱크 데미지 및 지형 안착
+      state.tanks.forEach((t) => {
+        const tankCenterY = t.y - 10;
+        const dist = Math.hypot(t.x - x, tankCenterY - y);
+        if (dist <= blastRadius + 16) {
+          const factor = Math.max(0.2, 1 - dist / (blastRadius + 18));
+          const dmg = Math.round(maxDamage * factor);
+          t.hp = Math.max(0, t.hp - dmg);
+        }
+        t.y = state.terrain[t.x];
+      });
+
+      updateHpUI();
+    }
+
+    function endTurnOrGame() {
+      const deadTank = state.tanks.find((t) => t.hp <= 0);
+      if (deadTank) {
+        state.isGameOver = true;
+        state.isFiring = false;
+        const winner = state.tanks.find((t) => t.hp > 0);
+        document.getElementById('winnerTitle').textContent = `${winner.name} 승리!`;
+        document.getElementById('winnerTitle').className =
+          `text-2xl font-black ${winner.id === 0 ? 'text-sky-400' : 'text-rose-400'}`;
+        document.getElementById('winnerSub').textContent = `총 발사 횟수: ${state.shotCount}회`;
+        document.getElementById('gameOverModal').classList.remove('hidden');
+        updateUI();
+        return;
+      }
+
+      state.isFiring = false;
+      state.currentTurn = state.currentTurn === 0 ? 1 : 0;
+      randomWind();
+      syncControlsToActiveTank();
+      updateUI();
+      scheduleAiTurnIfNeeded();
+    }
+
+    function scheduleAiTurnIfNeeded() {
+      clearTimeout(state.aiTimer);
+      if (state.isGameOver || !state.isAiMode || state.currentTurn !== 1) return;
+
+      state.aiTimer = setTimeout(() => {
+        if (state.isGameOver || !state.isAiMode || state.currentTurn !== 1) return;
+        const ai = state.tanks[1];
+        const target = state.tanks[0];
+
+        // AI 무기 선택
+        if (state.difficulty === 'hard') {
+          if (ai.ammo.heavy > 0 && Math.random() < 0.45) ai.weapon = 'heavy';
+          else if (ai.ammo.triple > 0 && Math.random() < 0.45) ai.weapon = 'triple';
+          else ai.weapon = 'normal';
+        } else {
+          if (ai.ammo.heavy > 0 && Math.random() < 0.15) ai.weapon = 'heavy';
+          else if (ai.ammo.triple > 0 && Math.random() < 0.15) ai.weapon = 'triple';
+          else ai.weapon = 'normal';
+        }
+
+        let angle = 42 + Math.random() * 14;
+        const dx = Math.abs(target.x - ai.x);
+        let power = Math.min(96, Math.max(35, Math.round((dx / 850) * 72 + 12 - state.wind * 45)));
+
+        if (state.difficulty === 'easy') {
+          const angleErr = (Math.random() * 2 - 1) * 9;
+          const powerErr = (Math.random() * 2 - 1) * 15;
+          angle = Math.min(85, Math.max(10, Math.round(angle + angleErr)));
+          power = Math.min(100, Math.max(20, Math.round(power + powerErr)));
+        } else {
+          angle = Math.round(angle);
+        }
+
+        ai.angle = angle;
+        ai.power = power;
+        syncControlsToActiveTank();
+
+        setTimeout(() => {
+          if (!state.isGameOver && state.isAiMode && state.currentTurn === 1) {
+            fireWeapon(ai);
+          }
+        }, 450);
+      }, 650);
+    }
+
+    function updatePhysics() {
+      if (state.projectiles.length > 0) {
+        for (let i = state.projectiles.length - 1; i >= 0; i--) {
+          const p = state.projectiles[i];
+          p.vx += state.wind * 0.12;
+          p.vy += GRAVITY;
+          p.x += p.vx;
+          p.y += p.vy;
+
+          const ix = Math.round(p.x);
+          const hitTank = state.tanks.find(
+            (t) => Math.abs(t.x - p.x) < 18 && p.y >= t.y - 20 && p.y <= t.y + 4
+          );
+          const hitGround = ix >= 0 && ix < W && p.y >= state.terrain[ix];
+          const outOfBounds = p.x < -40 || p.x > W + 40 || p.y > H + 40;
+
+          if (hitTank || hitGround) {
+            createExplosion(p.x, p.y, p.blastRadius, p.damage, p.color);
+            state.projectiles.splice(i, 1);
+          } else if (outOfBounds) {
+            state.projectiles.splice(i, 1);
+          }
+        }
+
+        if (state.projectiles.length === 0 && state.isFiring) {
+          endTurnOrGame();
+        }
+      }
+
+      for (let i = state.explosions.length - 1; i >= 0; i--) {
+        const ex = state.explosions[i];
+        ex.radius += (ex.maxRadius - ex.radius) * 0.25;
+        ex.alpha -= 0.06;
+        if (ex.alpha <= 0.02) state.explosions.splice(i, 1);
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.12;
+        pt.life -= 1;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // 밤하늘 그라데이션
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#070b14');
+      sky.addColorStop(1, '#111b2e');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // 지형 채우기
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x < W; x++) ctx.lineTo(x, state.terrain[x]);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+
+      const groundGrad = ctx.createLinearGradient(0, 180, 0, H);
+      groundGrad.addColorStop(0, '#1e293b');
+      groundGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = groundGrad;
+      ctx.fill();
+
+      // 지형 상단 라인
+      ctx.beginPath();
+      for (let x = 0; x < W; x++) {
+        if (x === 0) ctx.moveTo(x, state.terrain[x]);
+        else ctx.lineTo(x, state.terrain[x]);
+      }
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // 탱크 그리기
+      state.tanks.forEach((tank) => {
+        if (tank.hp <= 0) return;
+        const groundY = state.terrain[tank.x];
+        tank.y = groundY;
+
+        ctx.save();
+        ctx.translate(tank.x, groundY);
+
+        // 현재 턴 표시 링
+        if (state.currentTurn === tank.id && !state.isGameOver) {
+          ctx.beginPath();
+          ctx.arc(0, -10, 26, 0, Math.PI * 2);
+          ctx.strokeStyle = tank.color;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // 궤도: 바퀴가 보이는 형태
+        ctx.fillStyle = '#17212b';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-19, -8, 38, 9, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        for (let wheelX = -13; wheelX <= 13; wheelX += 9) {
+          ctx.beginPath();
+          ctx.arc(wheelX, -3.5, 2.6, 0, Math.PI * 2);
+          ctx.fillStyle = '#64748b';
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+
+        // 차체: 장갑형 실루엣
+        ctx.fillStyle = tank.color;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-16, -9);
+        ctx.lineTo(-13, -17);
+        ctx.lineTo(12, -17);
+        ctx.lineTo(17, -10);
+        ctx.lineTo(16, -7);
+        ctx.lineTo(-16, -7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 차체 상단 장갑 패널
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.beginPath();
+        ctx.moveTo(-10, -15);
+        ctx.lineTo(10, -15);
+        ctx.lineTo(13, -11);
+        ctx.lineTo(-12, -11);
+        ctx.closePath();
+        ctx.fill();
+
+        // 포탑
+        ctx.fillStyle = tank.color;
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(-8, -22, 17, 9, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // 포신
+        const rad = (tank.angle * Math.PI) / 180;
+        ctx.save();
+        ctx.translate(1, -18);
+        ctx.rotate(-tank.facing * rad);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1;
+        ctx.fillRect(0, -2.5, tank.facing * 27, 5);
+        ctx.strokeRect(0, -2.5, tank.facing * 27, 5);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(tank.facing * 24, -3.5, tank.facing * 4, 7);
+        ctx.restore();
+
+        // 이름표
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(tank.name, 0, -24);
+
+        ctx.restore();
+      });
+
+      // 포탄 그리기
+      state.projectiles.forEach((p) => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = 0.35;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      });
+
+      // 폭발 이펙트
+      state.explosions.forEach((ex) => {
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2);
+        ctx.fillStyle = ex.color;
+        ctx.globalAlpha = Math.max(0, ex.alpha * 0.65);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+
+      // 파티클
+      state.particles.forEach((pt) => {
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    function updateHpUI() {
+      const p1 = state.tanks[0];
+      const p2 = state.tanks[1];
+      if (!p1 || !p2) return;
+
+      document.getElementById('p1HpBar').style.width = `${p1.hp}%`;
+      document.getElementById('p1HpText').textContent = p1.hp;
+      document.getElementById('p2HpBar').style.width = `${p2.hp}%`;
+      document.getElementById('p2HpText').textContent = p2.hp;
+      document.getElementById('p2Name').textContent = state.isAiMode
+        ? `AI RED (${state.difficulty === 'easy' ? '쉬움' : '어려움'})`
+        : 'P2 RED';
+    }
+
+    function updateUI() {
+      document.getElementById('shotCountText').textContent = state.shotCount;
+
+      const windEl = document.getElementById('windDisplay');
+      if (state.wind > 0.01) {
+        windEl.textContent = `WIND: → +${state.wind.toFixed(2)}`;
+        windEl.className = 'mono text-xs sm:text-sm font-bold text-emerald-400 mt-0.5';
+      } else if (state.wind < -0.01) {
+        windEl.textContent = `WIND: ← ${state.wind.toFixed(2)}`;
+        windEl.className = 'mono text-xs sm:text-sm font-bold text-amber-400 mt-0.5';
+      } else {
+        windEl.textContent = 'WIND: 0.00';
+        windEl.className = 'mono text-xs sm:text-sm font-bold text-slate-300 mt-0.5';
+      }
+
+      const active = getActiveTank();
+      document.getElementById('p1TurnBadge').classList.toggle('hidden', active?.id !== 0);
+      document.getElementById('p2TurnBadge').classList.toggle('hidden', active?.id !== 1);
+
+      const banner = document.getElementById('statusBanner');
+      if (state.isGameOver) {
+        banner.textContent = '게임 종료';
+      } else if (state.isFiring) {
+        banner.textContent = '포탄 발사 중...';
+      } else if (state.isAiMode && active.id === 1) {
+        banner.textContent = `AI (${state.difficulty === 'easy' ? '쉬움' : '어려움'}) 조준 중...`;
+      } else {
+        banner.textContent = `${active.name} 차례입니다`;
+      }
+
+      const lockBtns = [
+        document.getElementById('modeAiBtn'),
+        document.getElementById('modePvpBtn'),
+        document.getElementById('diffEasyBtn'),
+        document.getElementById('diffHardBtn'),
+        document.getElementById('newTerrainBtn')
+      ];
+      lockBtns.forEach((b) => {
+        b.disabled = state.isLocked;
+        b.classList.toggle('opacity-40', state.isLocked);
+        b.classList.toggle('cursor-not-allowed', state.isLocked);
+      });
+
+      document.getElementById('lockNotice').textContent = state.isLocked
+        ? '첫 발사 이후 설정 잠김'
+        : '발사 전까지 설정 변경 가능';
+
+      const aiBtn = document.getElementById('modeAiBtn');
+      const pvpBtn = document.getElementById('modePvpBtn');
+      aiBtn.className = `px-2.5 py-1 rounded-lg font-bold transition ${
+        state.isAiMode ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+      }`;
+      pvpBtn.className = `px-2.5 py-1 rounded-lg font-bold transition ${
+        !state.isAiMode ? 'bg-rose-500 text-white' : 'bg-slate-800 text-slate-300'
+      }`;
+
+      document.getElementById('diffGroup').classList.toggle('hidden', !state.isAiMode);
+      document.getElementById('modalDiffSection').classList.toggle('hidden', !state.isAiMode);
+
+      const easyBtn = document.getElementById('diffEasyBtn');
+      const hardBtn = document.getElementById('diffHardBtn');
+      easyBtn.className = `px-2.5 py-1 rounded-lg font-bold transition ${
+        state.difficulty === 'easy' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+      }`;
+      hardBtn.className = `px-2.5 py-1 rounded-lg font-bold transition ${
+        state.difficulty === 'hard' ? 'bg-rose-500 text-white' : 'bg-slate-800 text-slate-300'
+      }`;
+
+      document.getElementById('modalModeAi').className = `py-2 rounded-xl font-bold text-sm ${
+        state.isAiMode ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+      }`;
+      document.getElementById('modalModePvp').className = `py-2 rounded-xl font-bold text-sm ${
+        !state.isAiMode ? 'bg-rose-500 text-white' : 'bg-slate-800 text-slate-300'
+      }`;
+      document.getElementById('modalDiffEasy').className = `py-2 rounded-xl font-bold text-sm ${
+        state.difficulty === 'easy' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+      }`;
+      document.getElementById('modalDiffHard').className = `py-2 rounded-xl font-bold text-sm ${
+        state.difficulty === 'hard' ? 'bg-rose-500 text-white' : 'bg-slate-800 text-slate-300'
+      }`;
+
+      const canHumanControl =
+        !state.isFiring && !state.isGameOver && !(state.isAiMode && active.id === 1);
+      document.getElementById('angleSlider').disabled = !canHumanControl;
+      document.getElementById('powerSlider').disabled = !canHumanControl;
+      document.getElementById('fireBtn').disabled = !canHumanControl;
+      document.getElementById('fireBtn').classList.toggle('opacity-40', !canHumanControl);
+
+      updateHpUI();
+      updateWeaponButtons();
+    }
+
+    function setMode(aiMode) {
+      if (state.isLocked) return;
+      state.isAiMode = aiMode;
+      resetMatch(true);
+    }
+
+    function setDifficulty(diff) {
+      if (state.isLocked) return;
+      state.difficulty = diff;
+      resetMatch(true);
+    }
+
+    // 이벤트 연결
+    document.getElementById('modeAiBtn').addEventListener('click', () => setMode(true));
+    document.getElementById('modePvpBtn').addEventListener('click', () => setMode(false));
+    document.getElementById('diffEasyBtn').addEventListener('click', () => setDifficulty('easy'));
+    document.getElementById('diffHardBtn').addEventListener('click', () => setDifficulty('hard'));
+
+    document.getElementById('newTerrainBtn').addEventListener('click', () => {
+      if (state.isLocked) return;
+      generateTerrain();
+      resetMatch(true);
+    });
+
+    document.getElementById('modalModeAi').addEventListener('click', () => setMode(true));
+    document.getElementById('modalModePvp').addEventListener('click', () => setMode(false));
+    document.getElementById('modalDiffEasy').addEventListener('click', () => setDifficulty('easy'));
+    document.getElementById('modalDiffHard').addEventListener('click', () => setDifficulty('hard'));
+
+    document.getElementById('modalNewTerrain').addEventListener('click', () => {
+      if (state.isLocked) return;
+      generateTerrain();
+      resetMatch(true);
+    });
+
+    document.getElementById('startGameBtn').addEventListener('click', () => {
+      document.getElementById('startModal').classList.add('hidden');
+      state.hasStartedModal = true;
+      resetMatch(true);
+    });
+
+    document.getElementById('openHomeBtn').addEventListener('click', () => {
+      clearTimeout(state.aiTimer);
+      state.isFiring = false;
+      state.isGameOver = false;
+      state.isLocked = false;
+      document.getElementById('gameOverModal').classList.add('hidden');
+      document.getElementById('startModal').classList.remove('hidden');
+      updateUI();
+    });
+
+    document.getElementById('gameoverHomeBtn').addEventListener('click', () => {
+      document.getElementById('gameOverModal').classList.add('hidden');
+      document.getElementById('startModal').classList.remove('hidden');
+      resetMatch(true);
+    });
+
+    document.getElementById('rematchBtn').addEventListener('click', () => resetMatch(true));
+
+    document.getElementById('weaponNormal').addEventListener('click', () => selectWeapon('normal'));
+    document.getElementById('weaponHeavy').addEventListener('click', () => selectWeapon('heavy'));
+    document.getElementById('weaponTriple').addEventListener('click', () => selectWeapon('triple'));
+
+    document.getElementById('angleSlider').addEventListener('input', (e) => {
+      const tank = getActiveTank();
+      if (!tank || state.isFiring || state.isGameOver || (state.isAiMode && tank.id === 1)) return;
+      tank.angle = Number(e.target.value);
+      document.getElementById('angleValue').textContent = `${tank.angle}°`;
+    });
+
+    document.getElementById('powerSlider').addEventListener('input', (e) => {
+      const tank = getActiveTank();
+      if (!tank || state.isFiring || state.isGameOver || (state.isAiMode && tank.id === 1)) return;
+      tank.power = Number(e.target.value);
+      document.getElementById('powerValue').textContent = `${tank.power}%`;
+    });
+
+    document.getElementById('fireBtn').addEventListener('click', () => {
+      const tank = getActiveTank();
+      if (tank && !(state.isAiMode && tank.id === 1)) fireWeapon(tank);
+    });
+
+    // 방향키를 누르고 있으면 브라우저의 키 반복으로 연속 조절
+    window.addEventListener('keydown', (e) => {
+      if (!state.hasStartedModal) return;
+
+      const arrowKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+      if (arrowKeys.includes(e.key)) e.preventDefault();
+
+      if (e.repeat && !arrowKeys.includes(e.key)) return;
+
+      const tank = getActiveTank();
+      if (!tank || state.isFiring || state.isGameOver || (state.isAiMode && tank.id === 1)) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        fireWeapon(tank);
+      } else if (e.key === '1') {
+        selectWeapon('normal');
+      } else if (e.key === '2') {
+        selectWeapon('heavy');
+      } else if (e.key === '3') {
+        selectWeapon('triple');
+      } else if (e.key === 'ArrowUp') {
+        tank.angle = Math.min(85, tank.angle + 1);
+        syncControlsToActiveTank();
+      } else if (e.key === 'ArrowDown') {
+        tank.angle = Math.max(5, tank.angle - 1);
+        syncControlsToActiveTank();
+      } else if (e.key === 'ArrowRight') {
+        tank.power = Math.min(100, tank.power + 1);
+        syncControlsToActiveTank();
+      } else if (e.key === 'ArrowLeft') {
+        tank.power = Math.max(15, tank.power - 1);
+        syncControlsToActiveTank();
+      }
+    });
+
+    // 초기 지형 및 화면 렌더링
+    generateTerrain();
+    resetMatch(true);
+
+    function gameLoop() {
+      updatePhysics();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+    gameLoop();
+  </script>
+</body>
+</html>
